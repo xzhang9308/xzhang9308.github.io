@@ -11,7 +11,9 @@ nav_order: 2
 
 <!-- Bibsearch Feature -->
 
+{% comment %}
 {% include publication_journey.liquid %}
+{% endcomment %}
 
 {% include bib_search.liquid %}
 
