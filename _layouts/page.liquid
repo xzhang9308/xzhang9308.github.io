@@ -14,6 +14,12 @@ layout: default
       <div class="heading-with-venue-legend">
         <h1 class="post-title">{{ page.title }}</h1>
         {% include selected_publications_legend.liquid %}
+        {% if site.bib_search %}
+          <div class="publication-search">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            {% include bib_search.liquid %}
+          </div>
+        {% endif %}
       </div>
     {% else %}
       <h1 class="post-title">{{ page.title }}</h1>

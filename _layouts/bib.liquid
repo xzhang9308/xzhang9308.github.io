@@ -5,6 +5,10 @@
   {% assign abbr_kind = "abbr-journal" %}
 {% endif %}
 {% assign venue_abbr_display = entry.abbr | replace: " - Oral", "" | replace: " - Highlight", "" | replace: " - Spotlight", "" %}
+{% assign venue_year = entry.year | append: '' %}
+{% unless venue_abbr_display contains venue_year %}
+  {% assign venue_abbr_display = venue_abbr_display | append: ' ' | append: venue_year %}
+{% endunless %}
 {% capture venue_badge %}
   {% if entry.abbr %}
     {% if site.data.venues[entry.abbr] %}
@@ -69,7 +73,7 @@
   <!-- Entry bib key -->
   <div
     id="{{ entry.key }}"
-    class="{% if site.enable_publication_thumbnails %}col-lg-10 col-md-9 col-sm-8{% else %}col-12{% endif %}"
+    class="{% if site.enable_publication_thumbnails %}col-lg-10 col-md-9 col-sm-8{% else %}col-12 publication-entry{% endif %}"
   >
     <!-- Title -->
     <div class="title">{{ entry.title }}</div>
@@ -87,47 +91,37 @@
         {% assign author_is_self = false %}
         {%- assign author_last_name = author.last | regex_replace: '[*∗†‡§¶‖&^]', '' -%}
         {%- assign author_last_html = author.last | regex_replace: '([*∗†‡§¶‖&^]+)', '<sup>\1</sup>' -%}
-        {% assign author_full_name = author.first | append: ' ' | append: author_last_name %}
-        {% if corresponding_authors contains author_full_name %}
-          {% assign author_last_html = author_last_html | append: '<sup class="corresponding-author-mark" title="Corresponding author" aria-label="Corresponding author">✉</sup>' %}
-        {% endif %}
-        {% if site.scholar.last_name contains author_last_name %}
-          {% if site.scholar.first_name contains author.first %}
-            {% assign author_is_self = true %}
-          {% endif %}
+        {%- assign author_full_name = author.first | append: ' ' | append: author_last_name -%}
+        {%- if corresponding_authors contains author_full_name -%}
+          {%- assign author_last_html = author_last_html | append: '<sup class="corresponding-author-mark" title="Corresponding author" aria-label="Corresponding author">✉</sup>' -%}
+        {%- endif -%}
+        {%- if site.scholar.last_name contains author_last_name and site.scholar.first_name contains author.first -%}
+          {%- assign author_is_self = true -%}
         {%- endif -%}
         {% assign coauthor_url = null %}
         {%- assign clean_last_name = author_last_name | downcase | remove_accents -%}
         {% if site.data.coauthors[clean_last_name] %}
           {%- for coauthor in site.data.coauthors[clean_last_name] -%}
-            {% if coauthor.firstname contains author.first %}
+            {%- if coauthor.firstname contains author.first -%}
               {%- assign coauthor_url = coauthor.url -%}
-              {% break %}
-            {% endif %}
-          {% endfor %}
+              {%- break -%}
+            {%- endif -%}
+          {%- endfor -%}
         {%- endif -%}
 
-        {%- if forloop.length > 1 -%}
-          {% if forloop.first == false %},&nbsp;{% endif %}
+        {%- unless forloop.first -%}
+          {% if author_array_size > 2 %},{% endif %}{{ ' ' }}
           {%- if forloop.last and author_array_limit == author_array_size %}and&nbsp;{% endif -%}
-        {% endif %}
+        {%- endunless -%}
+        {%- capture author_name -%}{{ author.first }} {{ author_last_html }}{%- endcapture -%}
         {%- if author_is_self -%}
-          <em>
-            {{- author.first }}
-            {{ author_last_html -}}
-          </em>
+          <em>{{ author_name }}</em>
+        {%- elsif coauthor_url -%}
+          <a href="{{ coauthor_url }}">{{ author_name }}</a>
         {%- else -%}
-          {%- if coauthor_url -%}
-            <a href="{{ coauthor_url }}">
-              {{- author.first }}
-              {{ author_last_html -}}
-            </a>
-          {%- else -%}
-            {{- author.first }}
-            {{ author_last_html -}}
-          {% endif %}
+          <span>{{ author_name }}</span>
         {%- endif -%}
-      {% endfor %}
+      {%- endfor -%}
       {%- assign more_authors = author_array_size | minus: author_array_limit -%}
 
       {%- assign more_authors_hide = more_authors | append: ' more author' -%}
@@ -211,42 +205,47 @@
     {% capture periodical %}{{ entrytype }}{% if entrytype_text != "" and entryyear != "" %}, {% endif %}{{ entrymonth }}{{ entryyear }}{% endcapture %}
     <div class="periodical publication-venue-row">
       {% unless site.enable_publication_thumbnails %}
-        {% if entry.abbr %}<span class="abbr publication-venue-badge">{{ venue_badge }}</span>{% endif %}
+        {% if entry.abbr %}
+          <span class="abbr publication-venue-badge" title="{{ periodical | strip_html | strip | escape }}">{{ venue_badge }}</span>
+        {% endif %}
         {{ distinction_badge }}
       {% endunless %}
-      <span class="publication-venue-details">{{ periodical | strip }}</span>
+      <span class="publication-venue-details{% if entry.abbr and site.enable_publication_thumbnails == false %} sr-only{% endif %}">{{ periodical | strip }}</span>
     </div>
-    <div class="periodical">
-      {{ entry.note | strip }}
-    </div>
-
     <!-- Links/Buttons -->
+    {% assign abstract_text = entry.abstract | strip %}
     <div class="links">
       {% if entry.award %}
-        <a class="award btn btn-sm z-depth-0" {% if entry.award_url %}href="{{ entry.award_url | relative_url }}" target="_blank" rel="noopener noreferrer" title="View award certificate (PDF)"{% else %}role="button"{% endif %}>
+        {% capture award_label %}
           <i class="fa-solid fa-trophy"></i>
           {%- if entry.award_name %} {{ entry.award_name }}{% else %} Awarded{% endif -%}
-        </a>
+        {% endcapture %}
+        {% if entry.award_url %}
+          <a class="award btn btn-sm z-depth-0" href="{{ entry.award_url | relative_url }}" target="_blank" rel="noopener noreferrer" title="View award certificate (PDF)">{{ award_label }}</a>
+        {% else %}
+          <button type="button" class="award btn btn-sm z-depth-0" aria-expanded="false" aria-controls="{{ entry.key }}-award">{{ award_label }}</button>
+        {% endif %}
       {% endif %}
-      {% if entry.abstract %}
-        <a class="abstract btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-file-lines"></i> Abs</a>
-      {% endif %}
+      {% unless abstract_text == empty %}
+        <button type="button" class="abstract btn btn-sm z-depth-0" aria-expanded="false" aria-controls="{{ entry.key }}-abstract" title="Abstract">Abs</button>
+      {% endunless %}
       {% if entry.doi %}
         <a href="https://doi.org/{{ entry.doi }}" class="btn btn-sm z-depth-0" role="button"><i class="ai ai-doi"></i> DOI</a>
       {% endif %}
       {% if entry.bibtex_show %}
-        <a class="bibtex btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-quote-right"></i> Bib</a>
+        <button type="button" class="bibtex btn btn-sm z-depth-0" aria-expanded="false" aria-controls="{{ entry.key }}-bibtex" title="BibTeX citation">Bib</button>
       {% endif %}
       {% if entry.arxiv %}
-        <a href="http://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0" role="button"><i class="ai ai-arxiv"></i> arXiv</a>
+        <a href="https://arxiv.org/abs/{{ entry.arxiv }}" class="btn btn-sm z-depth-0">arXiv</a>
       {% endif %}
-      {% if entry.html %}
-        {% if entry.html contains '://' %}
-          <a href="{{ entry.html }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-file-code"></i> HTML</a>
+      {% assign html_link = entry.html | strip %}
+      {% unless html_link == empty %}
+        {% if html_link contains '://' %}
+          <a href="{{ html_link | escape }}" class="btn btn-sm z-depth-0" title="Paper page">HTML</a>
         {% else %}
-          <a href="{{ entry.html | prepend: '/assets/html/' | relative_url }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-file-code"></i> HTML</a>
+          <a href="{{ html_link | prepend: '/assets/html/' | relative_url | escape }}" class="btn btn-sm z-depth-0" title="Paper page">HTML</a>
         {% endif %}
-      {% endif %}
+      {% endunless %}
       {% if entry.pdf %}
         {% if entry.pdf contains '://' %}
           <a href="{{ entry.pdf }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-file-pdf"></i> PDF</a>
@@ -262,7 +261,7 @@
         {% endif %}
       {% endif %}
       {% if entry.video and site.enable_video_embedding %}
-        <a class="abstract btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-video"></i> Video</a>
+        <button type="button" class="btn btn-sm z-depth-0" aria-expanded="false" aria-controls="{{ entry.key }}-video"><i class="fa-solid fa-video"></i> Video</button>
       {% elsif entry.video %}
         <a href="{{ entry.video }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-video"></i> Video</a>
       {% endif %}
@@ -270,10 +269,13 @@
         <a href="{{ entry.blog }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-pen-to-square"></i> Blog</a>
       {% endif %}
       {% if entry.code %}
-        <a href="{{ entry.code }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-code"></i> Code</a>
+        <a href="{{ entry.code | escape }}" class="btn btn-sm z-depth-0"><i class="fa-solid fa-code" aria-hidden="true"></i> Code</a>
+      {% endif %}
+      {% if entry.website %}
+        <a href="{{ entry.website | escape }}" class="btn btn-sm z-depth-0"><i class="fa-solid fa-globe" aria-hidden="true"></i> Project</a>
       {% endif %}
       {% if entry.dataset %}
-        <a href="{{ entry.dataset }}" class="btn btn-sm z-depth-0" role="button" title="Dataset"><i class="fa-solid fa-database"></i> Dataset</a>
+        <a href="{{ entry.dataset | escape }}" class="btn btn-sm z-depth-0"><i class="fa-solid fa-database" aria-hidden="true"></i> Dataset</a>
       {% endif %}
       {% if entry.poster %}
         {% if entry.poster contains '://' %}
@@ -289,10 +291,8 @@
           <a href="{{ entry.slides | prepend: '/assets/pdf/' | relative_url }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-display"></i> Slides</a>
         {% endif %}
       {% endif %}
-      {% if entry.website %}
-        <a href="{{ entry.website }}" class="btn btn-sm z-depth-0" role="button"><i class="fa-solid fa-globe"></i> Website</a>
-      {% endif %}
     </div>
+    {% if entry.note %}<div class="publication-note">{{ entry.note | strip }}</div>{% endif %}
     {% if site.enable_publication_badges %}
       {% assign entry_has_altmetric_badge = false %}
       {% if entry.altmetric and entry.altmetric != 'false' %}
@@ -380,21 +380,21 @@
 
     {% if entry.award %}
       <!-- Hidden Award block -->
-      <div class="award hidden d-print-inline">
+      <div class="award hidden d-print-inline" id="{{ entry.key }}-award">
         <p>{{ entry.award | markdownify }}</p>
       </div>
     {% endif %}
 
-    {% if entry.abstract %}
+    {% unless abstract_text == empty %}
       <!-- Hidden abstract block -->
-      <div class="abstract hidden">
-        <p>{{ entry.abstract }}</p>
+      <div class="abstract hidden" id="{{ entry.key }}-abstract">
+        <p>{{ abstract_text }}</p>
       </div>
-    {% endif %}
+    {% endunless %}
 
     {% if entry.bibtex_show %}
       <!-- Hidden bibtex block -->
-      <div class="bibtex hidden">
+      <div class="bibtex hidden" id="{{ entry.key }}-bibtex">
         {% highlight bibtex %}
         {{- entry.bibtex | hideCustomBibtex -}}
         {% endhighlight %}
@@ -403,7 +403,7 @@
 
     {% if entry.video and site.enable_video_embedding %}
       <!-- Hidden video block -->
-      <div class="abstract hidden">
+      <div class="abstract hidden" id="{{ entry.key }}-video">
         <div style="text-align: center;">{% include video.liquid path=entry.video class="img-fluid rounded z-depth-1" controls=true %}</div>
       </div>
     {% endif %}

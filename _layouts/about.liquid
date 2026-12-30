@@ -77,7 +77,7 @@ layout: default
     <!-- Selected papers -->
     {% if page.selected_papers %}
       <div class="heading-with-venue-legend">
-        <h2>
+        <h2 id="selected-publications">
           <a href="{{ '/publications/' | relative_url }}" style="color: inherit; background-image: none;">Selected Publications</a>
         </h2>
         {% include selected_publications_legend.liquid %}

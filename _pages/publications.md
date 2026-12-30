@@ -9,13 +9,9 @@ nav_order: 2
 
 <!-- _pages/publications.md -->
 
-<!-- Bibsearch Feature -->
-
 {% comment %}
 {% include publication_journey.liquid %}
 {% endcomment %}
-
-{% include bib_search.liquid %}
 
 <div class="publications">
 
